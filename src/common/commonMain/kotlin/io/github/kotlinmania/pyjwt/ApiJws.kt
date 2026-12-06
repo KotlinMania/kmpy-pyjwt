@@ -210,14 +210,14 @@ class PyJWS(
         if (pyTruth(verifySignature) && !(!algorithms.isNullOrEmpty()) && !(key is PyJWK)) {
             throw DecodeError("It is required that you pass in a value for the \"algorithms\" argument when calling decode().")
         }
-        val unpackpayload: List<Any?> = load(jwt)
-        if (unpackpayload.size != 4) {
+        val unpackPayload: List<Any?> = load(jwt)
+        if (unpackPayload.size != 4) {
             throw IllegalArgumentException("Expected 4 values to unpack")
         }
-        var payload: Any? = unpackpayload[0]
-        var signingInput: Any? = unpackpayload[1]
-        val header: Any? = unpackpayload[2]
-        val signature: Any? = unpackpayload[3]
+        var payload: Any? = unpackPayload[0]
+        var signingInput: Any? = unpackPayload[1]
+        val header: Any? = unpackPayload[2]
+        val signature: Any? = unpackPayload[3]
         validateHeaders(pyRequireMap(header, "headers"))
         if (detachedPayload != null && (((header as Map<*, *>)["b64"] as? Boolean) ?: true) != false) {
             throw DecodeError("It is only valid to pass \"detached_payload\" when the protected header has \"b64\" set to false.")
