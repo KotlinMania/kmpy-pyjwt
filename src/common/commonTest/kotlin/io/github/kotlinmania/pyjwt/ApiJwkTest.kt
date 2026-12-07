@@ -3,7 +3,7 @@ package io.github.kotlinmania.pyjwt
 
 import io.github.kotlinmania.kmpy.lang.PyHashlib
 import io.github.kotlinmania.kmpy.lang.PyJson
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -19,7 +19,7 @@ private const val TEST_JWK_HMAC_JSON =
 class ApiJwkTest {
     @Test
     fun testShouldLoadKeyHmacFromDictAndJson() {
-        val keyData = pyRequireMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
+        val keyData = pyAsStringMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
         val jwk = PyJWK.fromDict(keyData)
 
         assertEquals("oct", jwk.keyType)
@@ -36,7 +36,7 @@ class ApiJwkTest {
 
     @Test
     fun testShouldLoadKeyHmacWithoutAlgFromDict() {
-        val keyData = pyRequireMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk").toMutableMap()
+        val keyData = pyAsStringMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk").toMutableMap()
         keyData.remove("alg")
         val jwk = PyJWK.fromDict(keyData)
 
@@ -61,7 +61,7 @@ class ApiJwkTest {
 
     @Test
     fun testPyJwkSetLoadAndIndexAndIterWithOctKeys() {
-        val keyData = pyRequireMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
+        val keyData = pyAsStringMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
         val jwkSet = PyJWKSet.fromDict(mapOf("keys" to listOf(keyData)))
         assertEquals(1, jwkSet.keys.size)
         val first = jwkSet.keys[0]
@@ -78,7 +78,7 @@ class ApiJwkTest {
 
     @Test
     fun testPyJwkSetSkipsNonObjectsAndRejectsEmptyOrInvalidKeys() {
-        val keyData = pyRequireMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
+        val keyData = pyAsStringMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
         val keyset = PyJWKSet.fromDict(mapOf("keys" to listOf(null, "nope", 7, keyData)))
         assertEquals(1, keyset.keys.size)
 
@@ -100,7 +100,7 @@ class ApiJwkTest {
 
     @Test
     fun testJwkSetCacheStoresAndExpires() {
-        val keyData = pyRequireMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
+        val keyData = pyAsStringMap(PyJson.loads(TEST_JWK_HMAC_JSON), "jwk")
         val jwkSet = PyJWKSet.fromDict(mapOf("keys" to listOf(keyData)))
 
         val cache = JWKSetCache(lifespan = 300.0)

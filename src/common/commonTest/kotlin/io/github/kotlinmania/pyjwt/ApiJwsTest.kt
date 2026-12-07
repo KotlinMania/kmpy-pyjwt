@@ -5,9 +5,9 @@ import io.github.kotlinmania.kmpy.lang.PyHashlib
 import io.github.kotlinmania.kmpy.lang.PyHmac
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyWarnings
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyBytesJoin
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -308,11 +308,11 @@ class ApiJwsTest {
         }
 
         val emptyTyp = jws.encode(payload, "secret", headers = mapOf("typ" to ""))
-        val emptyTypHeader = pyRequireMap(PyJson.loads(pyBytesDecode(base64urlDecode(emptyTyp.substringBefore(".").encodeToByteArray()))), "hdr")
+        val emptyTypHeader = pyAsStringMap(PyJson.loads(pyBytesDecode(base64urlDecode(emptyTyp.substringBefore(".").encodeToByteArray()))), "hdr")
         assertFalse("typ" in emptyTypHeader)
 
         val nullTyp = jws.encode(payload, "secret", headers = mapOf("typ" to null))
-        val nullTypHeader = pyRequireMap(PyJson.loads(pyBytesDecode(base64urlDecode(nullTyp.substringBefore(".").encodeToByteArray()))), "hdr")
+        val nullTypHeader = pyAsStringMap(PyJson.loads(pyBytesDecode(base64urlDecode(nullTyp.substringBefore(".").encodeToByteArray()))), "hdr")
         assertFalse("typ" in nullTypHeader)
 
         val detached = jws.encode(payload, "secret", algorithm = "HS256", isPayloadDetached = true)

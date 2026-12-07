@@ -11,8 +11,8 @@ import io.github.kotlinmania.kmpy.lang.PyTimedelta
 import io.github.kotlinmania.kmpy.lang.PyTimezone
 import io.github.kotlinmania.kmpy.lang.PyWarnings
 import io.github.kotlinmania.kmpy.lang.pyAsIterable
-import io.github.kotlinmania.kmpy.lang.pyRequireList
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
+import io.github.kotlinmania.kmpy.lang.pyAsList
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyToDouble
 import io.github.kotlinmania.kmpy.lang.pyToInt
 import io.github.kotlinmania.kmpy.lang.pyTruth
@@ -199,7 +199,7 @@ class PyJWT(
         if (!(payload is Map<*, *>)) {
             throw DecodeError("Invalid payload string: must be a json object")
         }
-        return pyRequireMap(payload, "result")
+        return pyAsStringMap(payload, "result")
     }
 
     // deprecated arg, remove in pyjwt3
@@ -252,7 +252,7 @@ class PyJWT(
             PyWarnings.warn("passing additional kwargs to decode() is deprecated " + "and will be removed in pyjwt version 3. " + "Unsupported kwargs: ${kwargs.keys.toList()}", ::RemovedInPyjwt3Warning, stacklevel = 2)
         }
         val decoded: Map<String, Any?> = decodeComplete(jwt, key, algorithms, options, verify = verify, detachedPayload = detachedPayload, audience = audience, subject = subject, issuer = issuer, leeway = leeway)
-        return pyRequireMap(decoded.getValue("payload"), "value")
+        return pyAsStringMap(decoded.getValue("payload"), "value")
     }
 
     // py name: _validate_claims
@@ -264,7 +264,7 @@ class PyJWT(
         if (audience != null && !((audience is String || (audience is Iterable<*> || audience is ByteArray)))) {
             throw IllegalArgumentException("audience must be a string, iterable or None")
         }
-        validateRequiredClaims(payload, pyRequireList(options.getValue("require"), "claims").map { it as String })
+        validateRequiredClaims(payload, pyAsList(options.getValue("require"), "claims").map { it as String })
         val now: Double = PyDatetime.now(tz = PyTimezone.UTC).timestamp()
         if ("iat" in payload && pyTruth(options.getValue("verify_iat"))) {
             validateIat(payload, now, pyToDouble(currentLeeway))

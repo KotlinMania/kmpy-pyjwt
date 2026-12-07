@@ -8,8 +8,8 @@ import io.github.kotlinmania.kmpy.lang.PyTime
 import io.github.kotlinmania.kmpy.lang.PyTimedelta
 import io.github.kotlinmania.kmpy.lang.PyTimezone
 import io.github.kotlinmania.kmpy.lang.PyWarnings
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -60,7 +60,7 @@ class ApiJwtTest {
         val jwk = PyJWK(mapOf("kty" to "oct", "alg" to "HS384", "k" to "c2VjcmV0"))
         val token = jwt.encode(mapOf("hello" to "world"), jwk)
         val completeJwk = jwt.decodeComplete(token, jwk, algorithms = listOf("HS384"))
-        val jwkHeader = pyRequireMap(completeJwk["header"], "header")
+        val jwkHeader = pyAsStringMap(completeJwk["header"], "header")
         assertEquals("HS384", jwkHeader["alg"])
 
         val exampleJwt =
@@ -126,7 +126,7 @@ class ApiJwtTest {
         }
 
         val withTyp = jwt.encode(mapOf("iss" to "https://scim.example.com"), "secret", algorithm = "HS256", headers = mapOf("typ" to "secevent+jwt"))
-        val headerObj = pyRequireMap(PyJson.loads(pyBytesDecode(base64urlDecode(withTyp.substringBefore(".").encodeToByteArray()))), "header")
+        val headerObj = pyAsStringMap(PyJson.loads(pyBytesDecode(base64urlDecode(withTyp.substringBefore(".").encodeToByteArray()))), "header")
         assertEquals("secevent+jwt", headerObj["typ"])
     }
 

@@ -8,6 +8,7 @@ import io.github.kotlinmania.kmpy.lang.PyHashlib
 import io.github.kotlinmania.kmpy.lang.PyHmac
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyRecursionError
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyCall1
 import io.github.kotlinmania.kmpy.lang.pyDigest
@@ -15,7 +16,6 @@ import io.github.kotlinmania.kmpy.lang.pyGetAttr
 import io.github.kotlinmania.kmpy.lang.pyHashDigestSize
 import io.github.kotlinmania.kmpy.lang.pyHashName
 import io.github.kotlinmania.kmpy.lang.pyJsonDumps
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
 // Python 3.9 and lower
 // Type aliases for convenience in algorithms method signatures
 // : Type alias for allowed ``cryptography`` private keys (requires ``cryptography`` to be installed)
@@ -339,9 +339,9 @@ class HMACAlgorithm(
             var obj: JWKDict = emptyMap()
             try {
                 if (jwk is String) {
-                    obj = pyRequireMap(PyJson.loads(jwk), "obj")
+                    obj = pyAsStringMap(PyJson.loads(jwk), "obj")
                 } else if (jwk is Map<*, *>) {
-                    obj = pyRequireMap(jwk, "obj")
+                    obj = pyAsStringMap(jwk, "obj")
                 } else {
                     throw IllegalArgumentException()
                 }

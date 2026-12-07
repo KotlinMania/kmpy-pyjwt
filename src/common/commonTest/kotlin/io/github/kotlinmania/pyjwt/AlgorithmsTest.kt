@@ -3,8 +3,8 @@ package io.github.kotlinmania.pyjwt
 
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyWarnings
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -264,7 +264,7 @@ class AlgorithmsTest {
     @Test
     fun testHmacPrepareKeyRejectsPublicJwkContainers() {
         val algo = HMACAlgorithm(HMACAlgorithm.SHA256)
-        val publicJwk = pyRequireMap(PyJson.loads(JWK_RSA_PUB_JSON), "jwk")
+        val publicJwk = pyAsStringMap(PyJson.loads(JWK_RSA_PUB_JSON), "jwk")
         val bomBytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
         val jwksJson = PyJson.dumps(mapOf("keys" to listOf(publicJwk)))
         val containers: List<Any> =

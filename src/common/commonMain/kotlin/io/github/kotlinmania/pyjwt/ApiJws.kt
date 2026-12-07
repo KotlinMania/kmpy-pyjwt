@@ -5,11 +5,11 @@ package io.github.kotlinmania.pyjwt
 
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyWarnings
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyBytesJoin
 import io.github.kotlinmania.kmpy.lang.pyBytesRSplit
 import io.github.kotlinmania.kmpy.lang.pyBytesSplit
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
 import io.github.kotlinmania.kmpy.lang.pyTruth
 
 internal val ALGORITHM_UNSET: Any = Any()
@@ -218,7 +218,7 @@ class PyJWS(
         var signingInput: Any? = unpackPayload[1]
         val header: Any? = unpackPayload[2]
         val signature: Any? = unpackPayload[3]
-        validateHeaders(pyRequireMap(header, "headers"))
+        validateHeaders(pyAsStringMap(header, "headers"))
         if (detachedPayload != null && (((header as Map<*, *>)["b64"] as? Boolean) ?: true) != false) {
             throw DecodeError("It is only valid to pass \"detached_payload\" when the protected header has \"b64\" set to false.")
         }
@@ -234,7 +234,7 @@ class PyJWS(
             signingInput = pyBytesJoin(".".encodeToByteArray(), listOf(pyBytesRSplit(signingInput as ByteArray, ".".encodeToByteArray(), maxsplit = 1)[0], payload))
         }
         if (pyTruth(verifySignature)) {
-            verifySignature((signingInput as ByteArray), pyRequireMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
+            verifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
         }
         return mapOf<String, Any?>("payload" to payload, "header" to header, "signature" to signature)
         // RFC 7797 §3: when "b64" is present in the protected header,
@@ -259,8 +259,8 @@ class PyJWS(
      */
     fun getUnverifiedHeader(jwt: Any): Map<String, Any?> {
         val headers: Any? = load(jwt)[2]
-        validateHeaders(pyRequireMap(headers, "headers"))
-        return pyRequireMap(headers, "result")
+        validateHeaders(pyAsStringMap(headers, "headers"))
+        return pyAsStringMap(headers, "result")
         // Accept trailing '=' used by some issuers (e.g. AWS ALB). Still
         // reject non-alphabet junk such as '!!!!' (GHSA-hxm8-2xgr-2p9m).
     }

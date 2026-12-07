@@ -5,7 +5,7 @@ package io.github.kotlinmania.pyjwt
 
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyTime
-import io.github.kotlinmania.kmpy.lang.pyRequireMap
+import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyTruth
 import kotlin.jvm.JvmName
 
@@ -129,7 +129,7 @@ class PyJWK(
          */
         fun fromJson(data: String, algorithm: String? = null): PyJWK {
             val obj: Any? = PyJson.loads(data)
-            return PyJWK.fromDict(pyRequireMap(obj, "obj"), algorithm)
+            return PyJWK.fromDict(pyAsStringMap(obj, "obj"), algorithm)
         }
     }
 }
@@ -151,7 +151,7 @@ class PyJWKSet(
                 continue
             }
             try {
-                backingMutableKeys.add(PyJWK(pyRequireMap(key, "jwk_data")))
+                backingMutableKeys.add(PyJWK(pyAsStringMap(key, "jwk_data")))
             } catch (error: PyJWTError) {
                 if (error is MissingCryptographyError) {
                     throw error
@@ -189,7 +189,7 @@ class PyJWKSet(
         // py name: from_json
         fun fromJson(data: String): PyJWKSet {
             val obj: Any? = PyJson.loads(data)
-            return PyJWKSet.fromDict(pyRequireMap(obj, "obj"))
+            return PyJWKSet.fromDict(pyAsStringMap(obj, "obj"))
         }
     }
 }
