@@ -69,7 +69,7 @@ class PyJWK(
         }
         algorithmName = currentAlgorithm
         try {
-            Algorithm = getDefaultAlgorithms().getValue(currentAlgorithm)
+            Algorithm = getDefaultAlgorithms().getValue(checkNotNull(currentAlgorithm))
         } catch (_: NoSuchElementException) {
             throw PyJWKError("Unable to find an algorithm for key: $backingJwkData")
         }

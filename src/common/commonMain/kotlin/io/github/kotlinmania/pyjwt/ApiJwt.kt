@@ -452,7 +452,7 @@ class PyJWT(
 
     companion object {
         // py name: _get_default_options
-        fun getDefaultOptions(): FullOptions = mapOf<String, Any?>("verify_signature" to true, "verify_exp" to true, "verify_nbf" to true, "verify_iat" to true, "verify_aud" to true, "verify_iss" to true, "verify_sub" to true, "verify_jti" to true, "require" to mutableListOf<Any?>(), "strict_aud" to false, "enforce_minimum_key_length" to false)
+        fun getDefaultOptions(): FullOptions = mapOf<String, Any>("verify_signature" to true, "verify_exp" to true, "verify_nbf" to true, "verify_iat" to true, "verify_aud" to true, "verify_iss" to true, "verify_sub" to true, "verify_jti" to true, "require" to mutableListOf<Any?>(), "strict_aud" to false, "enforce_minimum_key_length" to false)
     }
 }
 

@@ -7,6 +7,8 @@ import io.github.kotlinmania.kmpy.lang.PyBase64
 import io.github.kotlinmania.kmpy.lang.PyBinascii
 import io.github.kotlinmania.kmpy.lang.PyBytesMap
 import io.github.kotlinmania.kmpy.lang.PyBytesRegex
+import io.github.kotlinmania.kmpy.lang.PyBytesSet
+import io.github.kotlinmania.kmpy.lang.pyBytes
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyBytesJoin
 import io.github.kotlinmania.kmpy.lang.pyBytesRepeat
@@ -67,7 +69,18 @@ fun fromBase64urlUint(value: Any): Int {
 // py parameter: num_bytes -> numBytes
 fun numberToBytes(num: Int, numBytes: Int): ByteArray {
     val paddedHex: String = num.toString(16).padStart(2 * numBytes, '0')
-    return PyBinascii.a2bHex(paddedHex.encodeToByteArray())
+    return PyBinascii.a2bHex(
+        run {
+            val encStr: String = paddedHex
+            ByteArray(encStr.length) { encIdx ->
+                val encCode = encStr[encIdx].code
+                if (encCode > 127) {
+                    throw IllegalArgumentException("UnicodeEncodeError: ascii codec can't encode character")
+                }
+                encCode.toByte()
+            }
+        },
+    )
 }
 
 // py name: bytes_to_number
@@ -105,11 +118,11 @@ fun rawToDerSignature(rawSig: ByteArray, curve: Any?): ByteArray {
     }
     val r: Int = bytesToNumber(rawSig.copyOfRange(0, numBytes))
     val s: Int = bytesToNumber(rawSig.copyOfRange(numBytes, rawSig.size))
-    return (pyUnsupportedOptionalAny("encode_dss_signature", listOf(r, s)) as ByteArray)
+    return pyBytes(pyUnsupportedOptionalAny("encode_dss_signature", listOf(r, s)))
 }
 
 // Based on https://github.com/hynek/pem/blob/7ad94db26b0bc21d10953f5dbad3acfdfacf57aa/src/pem/_core.py#L224-L252
-private val PEMS: Set<ByteArray> = setOf("CERTIFICATE".encodeToByteArray(), "TRUSTED CERTIFICATE".encodeToByteArray(), "PRIVATE KEY".encodeToByteArray(), "PUBLIC KEY".encodeToByteArray(), "ENCRYPTED PRIVATE KEY".encodeToByteArray(), "OPENSSH PRIVATE KEY".encodeToByteArray(), "DSA PRIVATE KEY".encodeToByteArray(), "RSA PRIVATE KEY".encodeToByteArray(), "RSA PUBLIC KEY".encodeToByteArray(), "EC PRIVATE KEY".encodeToByteArray(), "DH PARAMETERS".encodeToByteArray(), "NEW CERTIFICATE REQUEST".encodeToByteArray(), "CERTIFICATE REQUEST".encodeToByteArray(), "SSH2 PUBLIC KEY".encodeToByteArray(), "SSH2 ENCRYPTED PRIVATE KEY".encodeToByteArray(), "X509 CRL".encodeToByteArray())
+private val PEMS: PyBytesSet = PyBytesSet(listOf("CERTIFICATE".encodeToByteArray(), "TRUSTED CERTIFICATE".encodeToByteArray(), "PRIVATE KEY".encodeToByteArray(), "PUBLIC KEY".encodeToByteArray(), "ENCRYPTED PRIVATE KEY".encodeToByteArray(), "OPENSSH PRIVATE KEY".encodeToByteArray(), "DSA PRIVATE KEY".encodeToByteArray(), "RSA PRIVATE KEY".encodeToByteArray(), "RSA PUBLIC KEY".encodeToByteArray(), "EC PRIVATE KEY".encodeToByteArray(), "DH PARAMETERS".encodeToByteArray(), "NEW CERTIFICATE REQUEST".encodeToByteArray(), "CERTIFICATE REQUEST".encodeToByteArray(), "SSH2 PUBLIC KEY".encodeToByteArray(), "SSH2 ENCRYPTED PRIVATE KEY".encodeToByteArray(), "X509 CRL".encodeToByteArray()))
 
 // Accept PEM formatting variants that the cryptography loader accepts, while
 // retaining the explicit asymmetric-key marker check.
