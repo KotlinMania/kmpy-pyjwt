@@ -152,7 +152,7 @@ class PyJWS(
         } else if ("b64" in header) {
             header.remove("b64")
         }
-        val jsonHeader: ByteArray = PyJson.dumps(header, sortKeys = sortHeaders, compact = true).encodeToByteArray()
+        val jsonHeader: ByteArray = PyJson.dumps(header, sortKeys = sortHeaders, separators = "," to ":").encodeToByteArray()
         segments.add(base64urlEncode(jsonHeader))
         var msgPayload: ByteArray = ByteArray(0)
         if (currentIsPayloadDetached) {
@@ -328,7 +328,7 @@ class PyJWS(
     // py parameter: signing_input -> signingInput
     private fun verifySignature(signingInput: ByteArray, header: Map<String, Any?>, signature: ByteArray, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null) {
         var currentAlgorithms: List<String>? = algorithms
-        val effectiveOptions: Any? = (if (options != null) options else this.options)
+        val effectiveOptions: Any? = (options ?: this.options)
         if (currentAlgorithms == null && key is PyJWK) {
             currentAlgorithms = listOf(key.algorithmName).filterNotNull()
         }

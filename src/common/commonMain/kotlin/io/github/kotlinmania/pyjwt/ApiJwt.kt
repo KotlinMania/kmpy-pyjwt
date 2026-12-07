@@ -110,7 +110,7 @@ class PyJWT(
      * This method is intended to be overridden by subclasses that need to
      * encode the payload in a different way, e.g. compress the payload.
      */
-    private fun encodePayload(payload: Map<String, Any?>, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null): ByteArray = PyJson.dumps(payload, compact = true).encodeToByteArray()
+    private fun encodePayload(payload: Map<String, Any?>, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null): ByteArray = PyJson.dumps(payload, separators = "," to ":").encodeToByteArray()
 
     // deprecated arg, remove in pyjwt3
     // could be used as passthrough to api_jws, consider removal in pyjwt3
