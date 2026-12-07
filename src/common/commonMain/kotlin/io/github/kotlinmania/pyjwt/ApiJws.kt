@@ -10,6 +10,7 @@ import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyBytesJoin
 import io.github.kotlinmania.kmpy.lang.pyBytesRSplit
 import io.github.kotlinmania.kmpy.lang.pyBytesSplit
+import io.github.kotlinmania.kmpy.lang.pyRepr
 import io.github.kotlinmania.kmpy.lang.pyTruth
 
 internal val ALGORITHM_UNSET: Any = Any()
@@ -345,7 +346,7 @@ class PyJWS(
         var preparedKey: Any? = null
         if (key is PyJWK) {
             if (alg != key.algorithmName) {
-                throw InvalidAlgorithmError("Token algorithm '$alg' does not match the key's " + "algorithm '${key.algorithmName}'")
+                throw InvalidAlgorithmError("Token algorithm ${pyRepr(alg)} does not match the key's " + "algorithm ${pyRepr(key.algorithmName)}")
             }
             algObj = key.Algorithm
             preparedKey = algObj.prepareKey(key.key)
