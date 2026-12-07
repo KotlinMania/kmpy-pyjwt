@@ -8,6 +8,7 @@ import io.github.kotlinmania.kmpy.lang.PyHashlib
 import io.github.kotlinmania.kmpy.lang.PyHmac
 import io.github.kotlinmania.kmpy.lang.PyJson
 import io.github.kotlinmania.kmpy.lang.PyRecursionError
+import io.github.kotlinmania.kmpy.lang.PyUnicodeError
 import io.github.kotlinmania.kmpy.lang.pyAsStringMap
 import io.github.kotlinmania.kmpy.lang.pyBytesDecode
 import io.github.kotlinmania.kmpy.lang.pyCall1
@@ -16,6 +17,9 @@ import io.github.kotlinmania.kmpy.lang.pyGetAttr
 import io.github.kotlinmania.kmpy.lang.pyHashDigestSize
 import io.github.kotlinmania.kmpy.lang.pyHashName
 import io.github.kotlinmania.kmpy.lang.pyJsonDumps
+import io.github.kotlinmania.kmpy.lang.pyStrAt
+import io.github.kotlinmania.kmpy.lang.pyStrLen
+import io.github.kotlinmania.kmpy.lang.pyStrSlice
 // Python 3.9 and lower
 // Type aliases for convenience in algorithms method signatures
 // : Type alias for allowed ``cryptography`` private keys (requires ``cryptography`` to be installed)
@@ -194,37 +198,37 @@ class HMACAlgorithm(
             var decodedKey: String = ""
             try {
                 decodedKey = pyBytesDecode(keyBytes, encoding = PyJson.detectEncoding(keyBytes), errors = "surrogatepass")
-            } catch (_: IllegalArgumentException) {
+            } catch (_: PyUnicodeError) {
                 decodedKey = ""
             }
             val strippedKey: String = decodedKey.trimStart { it in "﻿ \t\r\n" }
             var hasJwkMember: Boolean = false
             var index: Int = 0
-            while (index < decodedKey.length) {
-                if (decodedKey[index].toString() != "\"") {
+            while (index < pyStrLen(decodedKey)) {
+                if (pyStrAt(decodedKey, index) != "\"") {
                     index += 1
                     continue
                 }
                 var end: Int = index + 1
-                while (end < decodedKey.length) {
-                    if (decodedKey[end].toString() == "\\") {
+                while (end < pyStrLen(decodedKey)) {
+                    if (pyStrAt(decodedKey, end) == "\\") {
                         end += 2
-                    } else if (decodedKey[end].toString() == "\"") {
+                    } else if (pyStrAt(decodedKey, end) == "\"") {
                         break
                     } else {
                         end += 1
                     }
                 }
-                if (end >= decodedKey.length) {
+                if (end >= pyStrLen(decodedKey)) {
                     break
                 }
                 var nextIndex: Int = end + 1
-                while ((nextIndex < decodedKey.length && " \t\r\n".contains(decodedKey[nextIndex].toString()))) {
+                while ((nextIndex < pyStrLen(decodedKey) && " \t\r\n".contains(pyStrAt(decodedKey, nextIndex)))) {
                     nextIndex += 1
                 }
-                if (nextIndex < decodedKey.length && decodedKey[nextIndex].toString() == ":") {
+                if (nextIndex < pyStrLen(decodedKey) && pyStrAt(decodedKey, nextIndex) == ":") {
                     try {
-                        hasJwkMember = (PyJson.loads(decodedKey.substring(index, end + 1)) == "kty")
+                        hasJwkMember = (PyJson.loads(pyStrSlice(decodedKey, start = index, end = end + 1)) == "kty")
                     } catch (_: IllegalArgumentException) {
                     }
                     if (hasJwkMember) {
