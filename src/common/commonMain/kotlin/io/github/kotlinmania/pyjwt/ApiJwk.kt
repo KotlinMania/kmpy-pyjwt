@@ -34,6 +34,7 @@ class PyJWK(
             currentAlgorithm = (kmJwkData["alg"] as String?)
         }
         if (!(!currentAlgorithm.isNullOrEmpty())) {
+            // Determine alg with kty (and crv).
             val crv: Any? = kmJwkData["crv"]
             if (kty == "EC") {
                 if (crv == "P-256" || !(pyTruth(crv))) {
@@ -78,7 +79,6 @@ class PyJWK(
         } catch (error: IllegalArgumentException) {
             throw InvalidKeyError("Unable to construct key from JWK: $error")
         }
-        // Determine alg with kty (and crv).
     }
 
     /**
@@ -148,6 +148,7 @@ class PyJWKSet(
         }
         for (key in keys) {
             if (!(key is Map<*, *>)) {
+                // skip members that aren't JWK objects
                 continue
             }
             try {
@@ -156,14 +157,13 @@ class PyJWKSet(
                 if (error is MissingCryptographyError) {
                     throw error
                 }
+                // skip unusable keys
                 continue
             }
         }
         if (backingMutableKeys.size == 0) {
             throw PyJWKSetError("The JWK Set did not contain any usable keys. Perhaps 'cryptography' is not installed?")
         }
-        // skip members that aren't JWK objects
-        // skip unusable keys
     }
 
     // py name: __getitem__

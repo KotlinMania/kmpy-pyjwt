@@ -45,6 +45,7 @@ class PyJWT(
             return this.options
         }
         val mergedOptions: MutableMap<String, Any?> = (options.toMutableMap() as Options).toMutableMap()
+        // (defensive) set defaults for verify_x to False if verify_signature is False
         if (!(((mergedOptions["verify_signature"] as? Boolean) ?: true))) {
             mergedOptions["verify_exp"] = ((mergedOptions["verify_exp"] as? Boolean) ?: false)
             mergedOptions["verify_nbf"] = ((mergedOptions["verify_nbf"] as? Boolean) ?: false)
@@ -55,7 +56,6 @@ class PyJWT(
             mergedOptions["verify_jti"] = ((mergedOptions["verify_jti"] as? Boolean) ?: false)
         }
         return LinkedHashMap<String, Any?>().also { acc -> acc.putAll(this.options) }.also { acc -> acc.putAll(mergedOptions) }
-        // (defensive) set defaults for verify_x to False if verify_signature is False
     }
 
     // type: ignore[assignment]
@@ -87,21 +87,21 @@ class PyJWT(
      */
     fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String {
         var currentPayload: Map<String, Any?> = payload
+        // Check that we get a dict
+        // Payload
         currentPayload = currentPayload.toMutableMap()
         for (timeClaim in listOf("exp", "iat", "nbf")) {
+            // Convert datetime to a intDate value in known time-format claims
             if (currentPayload[timeClaim] is PyDatetime) {
                 currentPayload[timeClaim] = PyCalendar.timegm((currentPayload.getValue(timeClaim) as PyDatetime).utctimetuple())
             }
         }
+        // Issue #1039, iss being set to non-string
         if ("iss" in currentPayload && !(currentPayload.getValue("iss") is String)) {
             throw IllegalArgumentException("Issuer (iss) must be a string.")
         }
         val jsonPayload: ByteArray = kmEncodePayload(currentPayload, headers = headers, jsonEncoder = jsonEncoder)
         return kmJws.encode(jsonPayload, key, algorithm, headers, jsonEncoder, sortHeaders = sortHeaders)
-        // Check that we get a dict
-        // Payload
-        // Convert datetime to a intDate value in known time-format claims
-        // Issue #1039, iss being set to non-string
     }
 
     /**
@@ -167,6 +167,9 @@ class PyJWT(
         } else {
             verifySignature = ((options["verify_signature"] as? Boolean) ?: true)
         }
+        // If the user has set the legacy `verify` argument, and it doesn't match
+        // what the relevant `options` entry for the argument is, inform the user
+        // that they're likely making a mistake.
         if (verify != null && verify != verifySignature) {
             PyWarnings.warn("The `verify` argument to `decode` does nothing in PyJWT 2.0 and newer. " + "The equivalent is setting `verify_signature` to False in the `options` dictionary. " + "This invocation has a mismatch between the kwarg and the option entry.", ::PyDeprecationWarning, stacklevel = 2)
         }
@@ -177,9 +180,6 @@ class PyJWT(
         kmValidateClaims(payload, mergedOptions, audience = audience, issuer = issuer, leeway = leeway, subject = subject)
         decoded["payload"] = payload
         return decoded
-        // If the user has set the legacy `verify` argument, and it doesn't match
-        // what the relevant `options` entry for the argument is, inform the user
-        // that they're likely making a mistake.
     }
 
     /**
@@ -380,16 +380,24 @@ class PyJWT(
             if ("aud" !in payload || !(pyTruth(payload.getValue("aud")))) {
                 return
             }
+            // Application did not specify an audience, but
+            // the token has the 'aud' claim
             throw InvalidAudienceError("Invalid audience")
         }
         if ("aud" !in payload || !(pyTruth(payload.getValue("aud")))) {
+            // Application specified an audience, but it could not be
+            // verified since the token does not contain a claim.
             throw MissingRequiredClaimError("aud")
         }
         var audienceClaims: Any? = payload.getValue("aud")
+        // In strict mode, we forbid list matching: the supplied audience
+        // must be a string, and it must exactly match the audience claim.
         if (strict) {
+            // Only a single audience is allowed in strict mode.
             if (!(currentAudience is String)) {
                 throw InvalidAudienceError("Invalid audience (strict)")
             }
+            // Only a single audience claim is allowed in strict mode.
             if (!(audienceClaims is String)) {
                 throw InvalidAudienceError("Invalid claim format in token (strict)")
             }
@@ -413,14 +421,6 @@ class PyJWT(
         if (pyAsIterable(currentAudience).all { aud -> aud !in (audienceClaims as Collection<*>) }) {
             throw InvalidAudienceError("Audience doesn't match")
         }
-        // Application did not specify an audience, but
-        // the token has the 'aud' claim
-        // Application specified an audience, but it could not be
-        // verified since the token does not contain a claim.
-        // In strict mode, we forbid list matching: the supplied audience
-        // must be a string, and it must exactly match the audience claim.
-        // Only a single audience is allowed in strict mode.
-        // Only a single audience claim is allowed in strict mode.
     }
 
     // py name: _validate_iss

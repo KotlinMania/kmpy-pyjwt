@@ -30,6 +30,7 @@ class PyJWS(
     init {
         kmAlgorithms = getDefaultAlgorithms().toMutableMap()
         kmValidAlgs = ((if (algorithms != null) algorithms.toMutableSet() else kmAlgorithms.keys.toMutableSet()))
+        // Remove algorithms that aren't on the whitelist
         for (key in kmAlgorithms.keys.toList()) {
             if (key !in kmValidAlgs) {
                 kmAlgorithms.remove(key)
@@ -39,7 +40,6 @@ class PyJWS(
         if (options != null) {
             this.options = LinkedHashMap<String, Any?>().also { acc -> acc.putAll(this.options) }.also { acc -> acc.putAll(options) }
         }
-        // Remove algorithms that aren't on the whitelist
     }
 
     /**
@@ -107,6 +107,7 @@ class PyJWS(
         var currentKey: Any? = key
         var currentIsPayloadDetached: Boolean = isPayloadDetached
         val segments: MutableList<ByteArray> = mutableListOf()
+        // declare a new var to narrow the type for type checkers
         var algorithmValue: String = ""
         if (algorithm === KM_ALGORITHM_UNSET) {
             if (currentKey is PyJWK) {
@@ -123,6 +124,7 @@ class PyJWS(
         } else {
             algorithmValue = (algorithm as String)
         }
+        // Prefer headers values if present to function parameters.
         if (!headers.isNullOrEmpty()) {
             val headersAlg: Any? = headers["alg"]
             if (pyTruth(headersAlg)) {
@@ -133,6 +135,7 @@ class PyJWS(
                 currentIsPayloadDetached = true
             }
         }
+        // Header
         val header: MutableMap<String, Any?> = mutableMapOf("typ" to headerTyp, "alg" to algorithmValue)
         if (!headers.isNullOrEmpty()) {
             kmValidateHeaders(headers, encoding = true)
@@ -143,6 +146,10 @@ class PyJWS(
         }
         if (currentIsPayloadDetached) {
             header["b64"] = false
+            // RFC 7797 §3: producers MUST list "b64" in "crit" whenever
+            // "b64" appears in the protected header, so b64-unaware
+            // verifiers don't silently treat an unencoded payload as
+            // base64-encoded.
             val existingCrit: Any? = (header["crit"] ?: emptyList<Any?>())
             if (!(existingCrit is List<*>)) {
                 throw InvalidTokenError("Invalid 'crit' header: must be a list")
@@ -151,6 +158,7 @@ class PyJWS(
                 header["crit"] = mutableListOf<Any?>().also { acc -> acc.addAll(existingCrit) }.also { acc -> acc.add("b64") }.toList()
             }
         } else if ("b64" in header) {
+            // True is the standard value for b64, so no need for it
             header.remove("b64")
         }
         val jsonHeader: ByteArray = PyJson.dumps(header, sortKeys = sortHeaders, separators = "," to ":").encodeToByteArray()
@@ -162,6 +170,7 @@ class PyJWS(
             msgPayload = base64urlEncode(payload)
         }
         segments.add(msgPayload)
+        // Segments
         val signingInput: ByteArray = pyBytesJoin(".".encodeToByteArray(), segments)
         val algObj: Algorithm = getAlgorithmByName(algorithmValue)
         if (currentKey is PyJWK) {
@@ -178,21 +187,12 @@ class PyJWS(
         }
         val signature: ByteArray = algObj.sign(signingInput, currentKey)
         segments.add(base64urlEncode(signature))
+        // Don't put the payload content inside the encoded token when detached
         if (currentIsPayloadDetached) {
             segments[1] = "".encodeToByteArray()
         }
         val encodedString: ByteArray = pyBytesJoin(".".encodeToByteArray(), segments)
         return pyBytesDecode(encodedString, encoding = "utf-8")
-        // declare a new var to narrow the type for type checkers
-        // Prefer headers values if present to function parameters.
-        // Header
-        // RFC 7797 §3: producers MUST list "b64" in "crit" whenever
-        // "b64" appears in the protected header, so b64-unaware
-        // verifiers don't silently treat an unencoded payload as
-        // base64-encoded.
-        // True is the standard value for b64, so no need for it
-        // Segments
-        // Don't put the payload content inside the encoded token when detached
     }
 
     // py name: decode_complete
@@ -224,6 +224,9 @@ class PyJWS(
             throw DecodeError("It is only valid to pass \"detached_payload\" when the protected header has \"b64\" set to false.")
         }
         if ((((header as Map<*, *>)["b64"] as? Boolean) ?: true) == false) {
+            // RFC 7797 §3: when "b64" is present in the protected header,
+            // it MUST also appear in "crit". A token that sets b64=false
+            // without declaring it critical is malformed.
             val crit: Any? = (header["crit"] ?: emptyList<Any?>())
             if (!(crit is List<*>) || "b64" !in crit) {
                 throw InvalidTokenError("The 'b64' header parameter requires 'b64' to be listed in 'crit'.")
@@ -238,9 +241,6 @@ class PyJWS(
             kmVerifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
         }
         return mapOf<String, Any?>("payload" to payload, "header" to header, "signature" to signature)
-        // RFC 7797 §3: when "b64" is present in the protected header,
-        // it MUST also appear in "crit". A token that sets b64=false
-        // without declaring it critical is malformed.
     }
 
     // py parameter: detached_payload -> detachedPayload
@@ -307,6 +307,13 @@ class PyJWS(
         }
         var payload: ByteArray = ByteArray(0)
         if (((header["b64"] as? Boolean) ?: true) == false) {
+            // Detached payload form (RFC 7515 Appendix F): the compact-form
+            // payload segment must be empty; the caller supplies the actual
+            // payload via the `detached_payload` argument in decode_complete.
+            // Skipping the base64 decode here removes an unauthenticated work
+            // amplifier — otherwise an attacker can inflate the unused
+            // segment to force CPU + memory cost before the signature is
+            // even checked.
             if (payloadSegment.isNotEmpty()) {
                 throw DecodeError("Payload segment must be empty when 'b64' is false.")
             }
@@ -316,13 +323,6 @@ class PyJWS(
         }
         val signature: ByteArray = kmDecodeBase64urlSegment(cryptoSegment, "crypto")
         return listOf(payload, signingInput, header, signature)
-        // Detached payload form (RFC 7515 Appendix F): the compact-form
-        // payload segment must be empty; the caller supplies the actual
-        // payload via the `detached_payload` argument in decode_complete.
-        // Skipping the base64 decode here removes an unauthenticated work
-        // amplifier — otherwise an attacker can inflate the unused
-        // segment to force CPU + memory cost before the signature is
-        // even checked.
     }
 
     // py name: _verify_signature
@@ -345,6 +345,11 @@ class PyJWS(
         var algObj: Algorithm
         var preparedKey: Any? = null
         if (key is PyJWK) {
+            // The PyJWK has a fixed algorithm bound at construction time.
+            // Verification must use that algorithm, not whatever the token
+            // header advertises, otherwise the caller's allow-list check
+            // above degenerates into a string compare with no behavioural
+            // effect on which algorithm actually verifies the signature.
             if (alg != key.algorithmName) {
                 throw InvalidAlgorithmError("Token algorithm ${pyRepr(alg)} does not match the key's " + "algorithm ${pyRepr(key.algorithmName)}")
             }
@@ -369,11 +374,6 @@ class PyJWS(
         if (!(algObj.verify(signingInput, preparedKey, signature))) {
             throw InvalidSignatureError("Signature verification failed")
         }
-        // The PyJWK has a fixed algorithm bound at construction time.
-        // Verification must use that algorithm, not whatever the token
-        // header advertises, otherwise the caller's allow-list check
-        // above degenerates into a string compare with no behavioural
-        // effect on which algorithm actually verifies the signature.
     }
 
     // Extensions that PyJWT actually understands and supports

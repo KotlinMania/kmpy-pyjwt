@@ -30,6 +30,7 @@ class JWKSetCache(
     fun put(jwkSet: Any?) {
         var currentJwkSet: Any? = jwkSet
         if (currentJwkSet == null) {
+            // clear cache
             jwkSetWithTimestamp = null
             return
         }
@@ -40,7 +41,6 @@ class JWKSetCache(
             currentJwkSet = PyJWKSet.fromDict(pyAsStringMap(currentJwkSet, "obj"))
         }
         jwkSetWithTimestamp = PyJWTSetWithTimestamp(currentJwkSet)
-        // clear cache
     }
 
     fun get(): PyJWKSet? {

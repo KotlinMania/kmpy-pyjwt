@@ -50,7 +50,6 @@ val requiresCryptography: Set<String> = setOf("RS256", "RS384", "RS512", "ES256"
 fun getDefaultAlgorithms(): Map<String, Algorithm> {
     val defaultAlgorithms: MutableMap<String, Algorithm> = mutableMapOf<String, Algorithm>("none" to NoneAlgorithm(), "HS256" to HMACAlgorithm(HMACAlgorithm.SHA256), "HS384" to HMACAlgorithm(HMACAlgorithm.SHA384), "HS512" to HMACAlgorithm(HMACAlgorithm.SHA512))
     return defaultAlgorithms
-    // Backward compat for #219 fix
 }
 
 /**
@@ -191,6 +190,13 @@ class HMACAlgorithm(
         if (((isPemFormat(keyBytes) || isSshKey(keyBytes) || kmIsDerKey(keyBytes)))) {
             throw InvalidKeyError("The specified key is an asymmetric key or x509 certificate and" + " should not be used as an HMAC secret.")
         }
+        // Defense against algorithm-confusion attacks: an attacker with
+        // control over the token header can force this code path by setting
+        // alg=HS*, and HMACAlgorithm is the only algorithm that accepts
+        // arbitrary bytes as a valid secret. Other algorithms reject
+        // non-key-shaped input naturally. Even a symmetric (kty=oct) JWK
+        // should be loaded via PyJWK / from_jwk rather than fed as raw JSON
+        // bytes (whose contents are not the secret material).
         var jwkObj: Any? = null
         try {
             jwkObj = PyJson.loads(keyBytes, parseInt = { _ -> 0 })
@@ -201,7 +207,7 @@ class HMACAlgorithm(
             } catch (_: PyUnicodeError) {
                 decodedKey = ""
             }
-            val strippedKey: String = decodedKey.trimStart { it in "﻿ \t\r\n" }
+            val strippedKey: String = decodedKey.trimStart { it in "\uFEFF \t\r\n" }
             var hasJwkMember: Boolean = false
             var index: Int = 0
             while (index < pyStrLen(decodedKey)) {
@@ -262,13 +268,6 @@ class HMACAlgorithm(
             throw InvalidKeyError("The specified key looks like a JWK and should not be " + "used directly as an HMAC secret. Load it via " + "PyJWK / HMACAlgorithm.from_jwk first.")
         }
         return keyBytes
-        // Defense against algorithm-confusion attacks: an attacker with
-        // control over the token header can force this code path by setting
-        // alg=HS*, and HMACAlgorithm is the only algorithm that accepts
-        // arbitrary bytes as a valid secret. Other algorithms reject
-        // non-key-shaped input naturally. Even a symmetric (kty=oct) JWK
-        // should be loaded via PyJWK / from_jwk rather than fed as raw JSON
-        // bytes (whose contents are not the secret material).
     }
 
     // py name: check_key_length
