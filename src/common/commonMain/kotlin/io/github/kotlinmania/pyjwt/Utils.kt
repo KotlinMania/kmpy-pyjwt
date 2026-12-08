@@ -123,16 +123,16 @@ fun rawToDerSignature(rawSig: ByteArray, curve: Any?): ByteArray {
 }
 
 // Based on https://github.com/hynek/pem/blob/7ad94db26b0bc21d10953f5dbad3acfdfacf57aa/src/pem/_core.py#L224-L252
-private val PEMS: PyBytesSet = PyBytesSet(listOf("CERTIFICATE".encodeToByteArray(), "TRUSTED CERTIFICATE".encodeToByteArray(), "PRIVATE KEY".encodeToByteArray(), "PUBLIC KEY".encodeToByteArray(), "ENCRYPTED PRIVATE KEY".encodeToByteArray(), "OPENSSH PRIVATE KEY".encodeToByteArray(), "DSA PRIVATE KEY".encodeToByteArray(), "RSA PRIVATE KEY".encodeToByteArray(), "RSA PUBLIC KEY".encodeToByteArray(), "EC PRIVATE KEY".encodeToByteArray(), "DH PARAMETERS".encodeToByteArray(), "NEW CERTIFICATE REQUEST".encodeToByteArray(), "CERTIFICATE REQUEST".encodeToByteArray(), "SSH2 PUBLIC KEY".encodeToByteArray(), "SSH2 ENCRYPTED PRIVATE KEY".encodeToByteArray(), "X509 CRL".encodeToByteArray()))
+private val KM_PEMS: PyBytesSet = PyBytesSet(listOf("CERTIFICATE".encodeToByteArray(), "TRUSTED CERTIFICATE".encodeToByteArray(), "PRIVATE KEY".encodeToByteArray(), "PUBLIC KEY".encodeToByteArray(), "ENCRYPTED PRIVATE KEY".encodeToByteArray(), "OPENSSH PRIVATE KEY".encodeToByteArray(), "DSA PRIVATE KEY".encodeToByteArray(), "RSA PRIVATE KEY".encodeToByteArray(), "RSA PUBLIC KEY".encodeToByteArray(), "EC PRIVATE KEY".encodeToByteArray(), "DH PARAMETERS".encodeToByteArray(), "NEW CERTIFICATE REQUEST".encodeToByteArray(), "CERTIFICATE REQUEST".encodeToByteArray(), "SSH2 PUBLIC KEY".encodeToByteArray(), "SSH2 ENCRYPTED PRIVATE KEY".encodeToByteArray(), "X509 CRL".encodeToByteArray()))
 
 // Accept PEM formatting variants that the cryptography loader accepts, while
 // retaining the explicit asymmetric-key marker check.
-private val PEM_MARKER_RE: PyBytesRegex = PyBytesRegex((("(?=(----[- ](BEGIN|END) (".encodeToByteArray() + pyBytesJoin("|".encodeToByteArray(), PEMS.toList())) + ")[- ]----))".encodeToByteArray()))
+private val KM_PEM_MARKER_RE: PyBytesRegex = PyBytesRegex((("(?=(----[- ](BEGIN|END) (".encodeToByteArray() + pyBytesJoin("|".encodeToByteArray(), KM_PEMS.toList())) + ")[- ]----))".encodeToByteArray()))
 
 // py name: is_pem_format
 fun isPemFormat(key: ByteArray): Boolean {
     val beginMarkers: PyBytesMap<Int> = PyBytesMap()
-    for (marker in PEM_MARKER_RE.findIter(key)) {
+    for (marker in KM_PEM_MARKER_RE.findIter(key)) {
         val markerType: ByteArray = marker.group(2)
         val label: ByteArray = marker.group(3)
         if (markerType.contentEquals("BEGIN".encodeToByteArray())) {
@@ -145,7 +145,7 @@ fun isPemFormat(key: ByteArray): Boolean {
 }
 
 // Based on https://github.com/pyca/cryptography/blob/bcb70852d577b3f490f015378c75cba74986297b/src/cryptography/hazmat/primitives/serialization/ssh.py#L40-L46
-private val SSH_KEY_FORMATS: List<ByteArray> = listOf("ssh-ed25519".encodeToByteArray(), "ssh-rsa".encodeToByteArray(), "ssh-dss".encodeToByteArray(), "ecdsa-sha2-nistp256".encodeToByteArray(), "ecdsa-sha2-nistp384".encodeToByteArray(), "ecdsa-sha2-nistp521".encodeToByteArray())
+private val KM_SSH_KEY_FORMATS: List<ByteArray> = listOf("ssh-ed25519".encodeToByteArray(), "ssh-rsa".encodeToByteArray(), "ssh-dss".encodeToByteArray(), "ecdsa-sha2-nistp256".encodeToByteArray(), "ecdsa-sha2-nistp384".encodeToByteArray(), "ecdsa-sha2-nistp521".encodeToByteArray())
 
 // py name: is_ssh_key
-fun isSshKey(key: ByteArray): Boolean = pyBytesStartsWithAny(key, SSH_KEY_FORMATS)
+fun isSshKey(key: ByteArray): Boolean = pyBytesStartsWithAny(key, KM_SSH_KEY_FORMATS)

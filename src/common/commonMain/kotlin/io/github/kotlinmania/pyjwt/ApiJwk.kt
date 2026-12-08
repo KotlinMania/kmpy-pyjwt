@@ -13,7 +13,7 @@ class PyJWK(
     jwkData: JWKDict,
     algorithm: String? = null,
 ) {
-    private val backingJwkData: JWKDict
+    private val kmJwkData: JWKDict
     var algorithmName: String?
     private var backingInitAlgorithm: Algorithm? = null
     var Algorithm: Algorithm
@@ -25,16 +25,16 @@ class PyJWK(
 
     init {
         var currentAlgorithm: String? = algorithm
-        backingJwkData = jwkData
-        val kty: Any? = backingJwkData["kty"]
+        kmJwkData = jwkData
+        val kty: Any? = kmJwkData["kty"]
         if (!(pyTruth(kty))) {
-            throw InvalidKeyError("kty is not found: $backingJwkData")
+            throw InvalidKeyError("kty is not found: $kmJwkData")
         }
         if (!(!currentAlgorithm.isNullOrEmpty())) {
-            currentAlgorithm = (backingJwkData["alg"] as String?)
+            currentAlgorithm = (kmJwkData["alg"] as String?)
         }
         if (!(!currentAlgorithm.isNullOrEmpty())) {
-            val crv: Any? = backingJwkData["crv"]
+            val crv: Any? = kmJwkData["crv"]
             if (kty == "EC") {
                 if (crv == "P-256" || !(pyTruth(crv))) {
                     currentAlgorithm = "ES256"
@@ -53,7 +53,7 @@ class PyJWK(
                 currentAlgorithm = "HS256"
             } else if (kty == "OKP") {
                 if (!(pyTruth(crv))) {
-                    throw InvalidKeyError("crv is not found: $backingJwkData")
+                    throw InvalidKeyError("crv is not found: $kmJwkData")
                 }
                 if (crv == "Ed25519") {
                     currentAlgorithm = "EdDSA"
@@ -71,10 +71,10 @@ class PyJWK(
         try {
             Algorithm = getDefaultAlgorithms().getValue(checkNotNull(currentAlgorithm))
         } catch (_: NoSuchElementException) {
-            throw PyJWKError("Unable to find an algorithm for key: $backingJwkData")
+            throw PyJWKError("Unable to find an algorithm for key: $kmJwkData")
         }
         try {
-            key = Algorithm.fromJwk(backingJwkData)
+            key = Algorithm.fromJwk(kmJwkData)
         } catch (error: IllegalArgumentException) {
             throw InvalidKeyError("Unable to construct key from JWK: $error")
         }
@@ -87,7 +87,7 @@ class PyJWK(
      * :rtype: str or None
      */
     val keyType: String? // py name: key_type
-        get() = (backingJwkData["kty"] as String?)
+        get() = (kmJwkData["kty"] as String?)
 
     /**
      * The `kid` property from the JWK.
@@ -95,7 +95,7 @@ class PyJWK(
      * :rtype: str or None
      */
     val keyId: String? // py name: key_id
-        get() = (backingJwkData["kid"] as String?)
+        get() = (kmJwkData["kid"] as String?)
 
     /**
      * The `use` property from the JWK.
@@ -103,7 +103,7 @@ class PyJWK(
      * :rtype: str or None
      */
     val publicKeyUse: String? // py name: public_key_use
-        get() = (backingJwkData["use"] as String?)
+        get() = (kmJwkData["use"] as String?)
 
     companion object {
         /**

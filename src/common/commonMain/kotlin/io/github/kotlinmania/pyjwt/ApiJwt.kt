@@ -26,21 +26,21 @@ class PyJWT(
     options: Map<String, Any?>? = null,
 ) {
     var options: FullOptions
-    internal var backingJws: PyJWS
+    internal var kmJws: PyJWS
 
     init {
-        this.options = getDefaultOptions()
+        this.options = kmGetDefaultOptions()
         if (options != null) {
-            this.options = mergeOptions(options)
+            this.options = kmMergeOptions(options)
         }
-        backingJws = PyJWS(options = getSigOptions())
+        kmJws = PyJWS(options = kmGetSigOptions())
     }
 
     // py name: _get_sig_options
-    private fun getSigOptions(): SigOptions = mapOf<String, Any?>("verify_signature" to options.getValue("verify_signature"), "enforce_minimum_key_length" to ((options["enforce_minimum_key_length"] as? Boolean) ?: false))
+    private fun kmGetSigOptions(): SigOptions = mapOf<String, Any?>("verify_signature" to options.getValue("verify_signature"), "enforce_minimum_key_length" to ((options["enforce_minimum_key_length"] as? Boolean) ?: false))
 
     // py name: _merge_options
-    private fun mergeOptions(options: Map<String, Any?>? = null): FullOptions {
+    private fun kmMergeOptions(options: Map<String, Any?>? = null): FullOptions {
         if (options == null) {
             return this.options
         }
@@ -85,7 +85,7 @@ class PyJWT(
      *
      * :raises TypeError: if ``payload`` is not a ``dict``
      */
-    fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String {
+    fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String {
         var currentPayload: Map<String, Any?> = payload
         currentPayload = currentPayload.toMutableMap()
         for (timeClaim in listOf("exp", "iat", "nbf")) {
@@ -96,8 +96,8 @@ class PyJWT(
         if ("iss" in currentPayload && !(currentPayload.getValue("iss") is String)) {
             throw IllegalArgumentException("Issuer (iss) must be a string.")
         }
-        val jsonPayload: ByteArray = encodePayload(currentPayload, headers = headers, jsonEncoder = jsonEncoder)
-        return backingJws.encode(jsonPayload, key, algorithm, headers, jsonEncoder, sortHeaders = sortHeaders)
+        val jsonPayload: ByteArray = kmEncodePayload(currentPayload, headers = headers, jsonEncoder = jsonEncoder)
+        return kmJws.encode(jsonPayload, key, algorithm, headers, jsonEncoder, sortHeaders = sortHeaders)
         // Check that we get a dict
         // Payload
         // Convert datetime to a intDate value in known time-format claims
@@ -110,7 +110,7 @@ class PyJWT(
      * This method is intended to be overridden by subclasses that need to
      * encode the payload in a different way, e.g. compress the payload.
      */
-    private fun encodePayload(payload: Map<String, Any?>, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null): ByteArray = PyJson.dumps(payload, separators = "," to ":").encodeToByteArray()
+    private fun kmEncodePayload(payload: Map<String, Any?>, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null): ByteArray = PyJson.dumps(payload, separators = "," to ":").encodeToByteArray()
 
     // deprecated arg, remove in pyjwt3
     // could be used as passthrough to api_jws, consider removal in pyjwt3
@@ -170,11 +170,11 @@ class PyJWT(
         if (verify != null && verify != verifySignature) {
             PyWarnings.warn("The `verify` argument to `decode` does nothing in PyJWT 2.0 and newer. " + "The equivalent is setting `verify_signature` to False in the `options` dictionary. " + "This invocation has a mismatch between the kwarg and the option entry.", ::PyDeprecationWarning, stacklevel = 2)
         }
-        val mergedOptions: FullOptions = mergeOptions(options)
+        val mergedOptions: FullOptions = kmMergeOptions(options)
         val sigOptions: SigOptions = mapOf("verify_signature" to verifySignature, "enforce_minimum_key_length" to ((mergedOptions["enforce_minimum_key_length"] as? Boolean) ?: false))
-        val decoded: MutableMap<String, Any?> = backingJws.decodeComplete(jwt, key = key, algorithms = algorithms, options = sigOptions, detachedPayload = detachedPayload).toMutableMap()
-        val payload: Map<String, Any?> = decodePayload(decoded)
-        validateClaims(payload, mergedOptions, audience = audience, issuer = issuer, leeway = leeway, subject = subject)
+        val decoded: MutableMap<String, Any?> = kmJws.decodeComplete(jwt, key = key, algorithms = algorithms, options = sigOptions, detachedPayload = detachedPayload).toMutableMap()
+        val payload: Map<String, Any?> = kmDecodePayload(decoded)
+        kmValidateClaims(payload, mergedOptions, audience = audience, issuer = issuer, leeway = leeway, subject = subject)
         decoded["payload"] = payload
         return decoded
         // If the user has set the legacy `verify` argument, and it doesn't match
@@ -189,7 +189,7 @@ class PyJWT(
      * decode the payload in a different way, e.g. decompress compressed
      * payloads.
      */
-    private fun decodePayload(decoded: Map<String, Any?>): Map<String, Any?> {
+    private fun kmDecodePayload(decoded: Map<String, Any?>): Map<String, Any?> {
         var payload: Any? = null
         try {
             payload = PyJson.loads(decoded.getValue("payload"))
@@ -256,7 +256,7 @@ class PyJWT(
     }
 
     // py name: _validate_claims
-    private fun validateClaims(payload: Map<String, Any?>, options: FullOptions, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0) {
+    private fun kmValidateClaims(payload: Map<String, Any?>, options: FullOptions, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0) {
         var currentLeeway: Any? = leeway
         if (currentLeeway is PyTimedelta) {
             currentLeeway = currentLeeway.totalSeconds()
@@ -264,33 +264,33 @@ class PyJWT(
         if (audience != null && !((audience is String || (audience is Iterable<*> || audience is ByteArray)))) {
             throw IllegalArgumentException("audience must be a string, iterable or None")
         }
-        validateRequiredClaims(payload, pyAsList(options.getValue("require"), "claims").map { it as String })
+        kmValidateRequiredClaims(payload, pyAsList(options.getValue("require"), "claims").map { it as String })
         val now: Double = PyDatetime.now(tz = PyTimezone.UTC).timestamp()
         if ("iat" in payload && pyTruth(options.getValue("verify_iat"))) {
-            validateIat(payload, now, pyToDouble(currentLeeway))
+            kmValidateIat(payload, now, pyToDouble(currentLeeway))
         }
         if ("nbf" in payload && pyTruth(options.getValue("verify_nbf"))) {
-            validateNbf(payload, now, pyToDouble(currentLeeway))
+            kmValidateNbf(payload, now, pyToDouble(currentLeeway))
         }
         if ("exp" in payload && pyTruth(options.getValue("verify_exp"))) {
-            validateExp(payload, now, pyToDouble(currentLeeway))
+            kmValidateExp(payload, now, pyToDouble(currentLeeway))
         }
         if (pyTruth(options.getValue("verify_iss"))) {
-            validateIss(payload, issuer)
+            kmValidateIss(payload, issuer)
         }
         if (pyTruth(options.getValue("verify_aud"))) {
-            validateAud(payload, audience, strict = ((options["strict_aud"] as? Boolean) ?: false))
+            kmValidateAud(payload, audience, strict = ((options["strict_aud"] as? Boolean) ?: false))
         }
         if (pyTruth(options.getValue("verify_sub"))) {
-            validateSub(payload, subject)
+            kmValidateSub(payload, subject)
         }
         if (pyTruth(options.getValue("verify_jti"))) {
-            validateJti(payload)
+            kmValidateJti(payload)
         }
     }
 
     // py name: _validate_required_claims
-    private fun validateRequiredClaims(payload: Map<String, Any?>, claims: List<String>) {
+    private fun kmValidateRequiredClaims(payload: Map<String, Any?>, claims: List<String>) {
         for (claim in claims) {
             if (payload[claim] == null) {
                 throw MissingRequiredClaimError(claim)
@@ -305,7 +305,7 @@ class PyJWT(
      * :param payload(dict): The payload which needs to be validated
      * :param subject(str): The subject of the token
      */
-    private fun validateSub(payload: Map<String, Any?>, subject: String? = null) {
+    private fun kmValidateSub(payload: Map<String, Any?>, subject: String? = null) {
         if ("sub" !in payload) {
             return
         }
@@ -325,7 +325,7 @@ class PyJWT(
      *
      * :param payload(dict): The payload which needs to be validated
      */
-    private fun validateJti(payload: Map<String, Any?>) {
+    private fun kmValidateJti(payload: Map<String, Any?>) {
         if ("jti" !in payload) {
             return
         }
@@ -335,7 +335,7 @@ class PyJWT(
     }
 
     // py name: _validate_iat
-    private fun validateIat(payload: Map<String, Any?>, now: Double, leeway: Double) {
+    private fun kmValidateIat(payload: Map<String, Any?>, now: Double, leeway: Double) {
         var iat: Int = 0
         try {
             iat = pyToInt(payload.getValue("iat"))
@@ -348,7 +348,7 @@ class PyJWT(
     }
 
     // py name: _validate_nbf
-    private fun validateNbf(payload: Map<String, Any?>, now: Double, leeway: Double) {
+    private fun kmValidateNbf(payload: Map<String, Any?>, now: Double, leeway: Double) {
         var nbf: Int = 0
         try {
             nbf = pyToInt(payload.getValue("nbf"))
@@ -361,7 +361,7 @@ class PyJWT(
     }
 
     // py name: _validate_exp
-    private fun validateExp(payload: Map<String, Any?>, now: Double, leeway: Double) {
+    private fun kmValidateExp(payload: Map<String, Any?>, now: Double, leeway: Double) {
         var exp: Int = 0
         try {
             exp = pyToInt(payload.getValue("exp"))
@@ -374,7 +374,7 @@ class PyJWT(
     }
 
     // py name: _validate_aud
-    private fun validateAud(payload: Map<String, Any?>, audience: Any?, strict: Boolean = false) {
+    private fun kmValidateAud(payload: Map<String, Any?>, audience: Any?, strict: Boolean = false) {
         var currentAudience: Any? = audience
         if (currentAudience == null) {
             if ("aud" !in payload || !(pyTruth(payload.getValue("aud")))) {
@@ -424,7 +424,7 @@ class PyJWT(
     }
 
     // py name: _validate_iss
-    private fun validateIss(payload: Map<String, Any?>, issuer: Any?) {
+    private fun kmValidateIss(payload: Map<String, Any?>, issuer: Any?) {
         if (issuer == null) {
             return
         }
@@ -452,16 +452,16 @@ class PyJWT(
 
     companion object {
         // py name: _get_default_options
-        fun getDefaultOptions(): FullOptions = mapOf<String, Any>("verify_signature" to true, "verify_exp" to true, "verify_nbf" to true, "verify_iat" to true, "verify_aud" to true, "verify_iss" to true, "verify_sub" to true, "verify_jti" to true, "require" to mutableListOf<Any?>(), "strict_aud" to false, "enforce_minimum_key_length" to false)
+        fun kmGetDefaultOptions(): FullOptions = mapOf<String, Any>("verify_signature" to true, "verify_exp" to true, "verify_nbf" to true, "verify_iat" to true, "verify_aud" to true, "verify_iss" to true, "verify_sub" to true, "verify_jti" to true, "require" to mutableListOf<Any?>(), "strict_aud" to false, "enforce_minimum_key_length" to false)
     }
 }
 
-private val jwtGlobalObj: PyJWT = PyJWT()
+private val kmJwtGlobalObj: PyJWT = PyJWT()
 
-private val initJwtGlobalObjJws: Unit = run { jwtGlobalObj.backingJws = jwsGlobalObj }
+private val initKmJwtGlobalObjJws: Unit = run { kmJwtGlobalObj.kmJws = kmJwsGlobalObj }
 
-fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String = jwtGlobalObj.encode(payload = payload, key = key, algorithm = algorithm, headers = headers, jsonEncoder = jsonEncoder, sortHeaders = sortHeaders)
+fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String = kmJwtGlobalObj.encode(payload = payload, key = key, algorithm = algorithm, headers = headers, jsonEncoder = jsonEncoder, sortHeaders = sortHeaders)
 
-fun decodeComplete(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = jwtGlobalObj.decodeComplete(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, issuer = issuer, subject = subject, leeway = leeway, kwargs = kwargs)
+fun decodeComplete(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decodeComplete(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, issuer = issuer, subject = subject, leeway = leeway, kwargs = kwargs)
 
-fun decode(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = jwtGlobalObj.decode(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, subject = subject, issuer = issuer, leeway = leeway, kwargs = kwargs)
+fun decode(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decode(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, subject = subject, issuer = issuer, leeway = leeway, kwargs = kwargs)

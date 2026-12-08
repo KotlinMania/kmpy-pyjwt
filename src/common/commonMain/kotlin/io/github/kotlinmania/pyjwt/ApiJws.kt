@@ -13,29 +13,29 @@ import io.github.kotlinmania.kmpy.lang.pyBytesSplit
 import io.github.kotlinmania.kmpy.lang.pyRepr
 import io.github.kotlinmania.kmpy.lang.pyTruth
 
-internal val ALGORITHM_UNSET: Any = Any()
+internal val KM_ALGORITHM_UNSET: Any = Any()
 
-private val BASE64URL_ALPHABET: ByteArray = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".encodeToByteArray())
+private val KM_BASE64URL_ALPHABET: ByteArray = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".encodeToByteArray())
 
 class PyJWS(
     algorithms: List<String>? = null,
     options: Map<String, Any?>? = null,
 ) {
     val headerTyp: String = "JWT"
-    private val supportedCrit: Set<String> = setOf("b64")
-    private val backingAlgorithms: MutableMap<String, Algorithm>
-    private val backingValidAlgs: MutableSet<String>
+    private val kmSupportedCrit: Set<String> = setOf("b64")
+    private val kmAlgorithms: MutableMap<String, Algorithm>
+    private val kmValidAlgs: MutableSet<String>
     var options: SigOptions
 
     init {
-        backingAlgorithms = getDefaultAlgorithms().toMutableMap()
-        backingValidAlgs = ((if (algorithms != null) algorithms.toMutableSet() else backingAlgorithms.keys.toMutableSet()))
-        for (key in backingAlgorithms.keys.toList()) {
-            if (key !in backingValidAlgs) {
-                backingAlgorithms.remove(key)
+        kmAlgorithms = getDefaultAlgorithms().toMutableMap()
+        kmValidAlgs = ((if (algorithms != null) algorithms.toMutableSet() else kmAlgorithms.keys.toMutableSet()))
+        for (key in kmAlgorithms.keys.toList()) {
+            if (key !in kmValidAlgs) {
+                kmAlgorithms.remove(key)
             }
         }
-        this.options = getDefaultOptions()
+        this.options = kmGetDefaultOptions()
         if (options != null) {
             this.options = LinkedHashMap<String, Any?>().also { acc -> acc.putAll(this.options) }.also { acc -> acc.putAll(options) }
         }
@@ -50,11 +50,11 @@ class PyJWS(
      * :type alg_obj: Algorithm
      */
     fun registerAlgorithm(algId: String, algObj: Algorithm) {
-        if (algId in backingAlgorithms) {
+        if (algId in kmAlgorithms) {
             throw IllegalArgumentException("Algorithm already has a handler.")
         }
-        backingAlgorithms[algId] = algObj
-        backingValidAlgs.add(algId)
+        kmAlgorithms[algId] = algObj
+        kmValidAlgs.add(algId)
     }
 
     /**
@@ -63,11 +63,11 @@ class PyJWS(
      * :raises KeyError: if algorithm is not registered.
      */
     fun unregisterAlgorithm(algId: String) {
-        if (algId !in backingAlgorithms) {
+        if (algId !in kmAlgorithms) {
             throw NoSuchElementException("The specified algorithm could not be removed" + " because it is not registered.")
         }
-        backingAlgorithms.remove(algId)
-        backingValidAlgs.remove(algId)
+        kmAlgorithms.remove(algId)
+        kmValidAlgs.remove(algId)
     }
 
     /**
@@ -75,7 +75,7 @@ class PyJWS(
      *
      * :rtype: list[str]
      */
-    fun getAlgorithms(): List<String> = backingValidAlgs.toList()
+    fun getAlgorithms(): List<String> = kmValidAlgs.toList()
 
     /**
      * For a given string name, return the matching Algorithm object.
@@ -90,7 +90,7 @@ class PyJWS(
      */
     fun getAlgorithmByName(algName: String): Algorithm {
         try {
-            return backingAlgorithms.getValue(algName)
+            return kmAlgorithms.getValue(algName)
         } catch (e: NoSuchElementException) {
             if (!(hasCrypto) && algName in requiresCryptography) {
                 throw NotImplementedError("Algorithm '$algName' could not be found. Do you have cryptography installed?")
@@ -103,12 +103,12 @@ class PyJWS(
     // py parameter: json_encoder -> jsonEncoder
     // py parameter: is_payload_detached -> isPayloadDetached
     // py parameter: sort_headers -> sortHeaders
-    fun encode(payload: ByteArray, key: Any?, algorithm: Any? = ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, isPayloadDetached: Boolean = false, sortHeaders: Boolean = true): String {
+    fun encode(payload: ByteArray, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, isPayloadDetached: Boolean = false, sortHeaders: Boolean = true): String {
         var currentKey: Any? = key
         var currentIsPayloadDetached: Boolean = isPayloadDetached
         val segments: MutableList<ByteArray> = mutableListOf()
         var algorithmValue: String = ""
-        if (algorithm === ALGORITHM_UNSET) {
+        if (algorithm === KM_ALGORITHM_UNSET) {
             if (currentKey is PyJWK) {
                 algorithmValue = checkNotNull(currentKey.algorithmName)
             } else {
@@ -135,7 +135,7 @@ class PyJWS(
         }
         val header: MutableMap<String, Any?> = mutableMapOf("typ" to headerTyp, "alg" to algorithmValue)
         if (!headers.isNullOrEmpty()) {
-            validateHeaders(headers, encoding = true)
+            kmValidateHeaders(headers, encoding = true)
             header.putAll(headers)
         }
         if (!(pyTruth(header.getValue("typ")))) {
@@ -211,7 +211,7 @@ class PyJWS(
         if (pyTruth(verifySignature) && !(!algorithms.isNullOrEmpty()) && !(key is PyJWK)) {
             throw DecodeError("It is required that you pass in a value for the \"algorithms\" argument when calling decode().")
         }
-        val unpackPayload: List<Any?> = load(jwt)
+        val unpackPayload: List<Any?> = kmLoad(jwt)
         if (unpackPayload.size != 4) {
             throw IllegalArgumentException("Expected 4 values to unpack")
         }
@@ -219,7 +219,7 @@ class PyJWS(
         var signingInput: Any? = unpackPayload[1]
         val header: Any? = unpackPayload[2]
         val signature: Any? = unpackPayload[3]
-        validateHeaders(pyAsStringMap(header, "headers"))
+        kmValidateHeaders(pyAsStringMap(header, "headers"))
         if (detachedPayload != null && (((header as Map<*, *>)["b64"] as? Boolean) ?: true) != false) {
             throw DecodeError("It is only valid to pass \"detached_payload\" when the protected header has \"b64\" set to false.")
         }
@@ -235,7 +235,7 @@ class PyJWS(
             signingInput = pyBytesJoin(".".encodeToByteArray(), listOf(pyBytesRSplit(signingInput as ByteArray, ".".encodeToByteArray(), maxsplit = 1)[0], payload))
         }
         if (pyTruth(verifySignature)) {
-            verifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
+            kmVerifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
         }
         return mapOf<String, Any?>("payload" to payload, "header" to header, "signature" to signature)
         // RFC 7797 §3: when "b64" is present in the protected header,
@@ -259,15 +259,15 @@ class PyJWS(
      * should not be fully trusted until signature verification is complete
      */
     fun getUnverifiedHeader(jwt: Any): Map<String, Any?> {
-        val headers: Any? = load(jwt)[2]
-        validateHeaders(pyAsStringMap(headers, "headers"))
+        val headers: Any? = kmLoad(jwt)[2]
+        kmValidateHeaders(pyAsStringMap(headers, "headers"))
         return pyAsStringMap(headers, "result")
         // Accept trailing '=' used by some issuers (e.g. AWS ALB). Still
         // reject non-alphabet junk such as '!!!!' (GHSA-hxm8-2xgr-2p9m).
     }
 
     // py name: _load
-    private fun load(jwt: Any): List<Any?> {
+    private fun kmLoad(jwt: Any): List<Any?> {
         var currentJwt: Any? = jwt
         if (currentJwt is String) {
             currentJwt = currentJwt.encodeToByteArray()
@@ -295,7 +295,7 @@ class PyJWS(
         } catch (err: IllegalArgumentException) {
             throw DecodeError("Not enough segments")
         }
-        val headerData: ByteArray = decodeBase64urlSegment(headerSegment, "header")
+        val headerData: ByteArray = kmDecodeBase64urlSegment(headerSegment, "header")
         var header: Any? = null
         try {
             header = PyJson.loads(headerData)
@@ -312,9 +312,9 @@ class PyJWS(
             }
             payload = "".encodeToByteArray()
         } else {
-            payload = decodeBase64urlSegment(payloadSegment, "payload")
+            payload = kmDecodeBase64urlSegment(payloadSegment, "payload")
         }
-        val signature: ByteArray = decodeBase64urlSegment(cryptoSegment, "crypto")
+        val signature: ByteArray = kmDecodeBase64urlSegment(cryptoSegment, "crypto")
         return listOf(payload, signingInput, header, signature)
         // Detached payload form (RFC 7515 Appendix F): the compact-form
         // payload segment must be empty; the caller supplies the actual
@@ -327,7 +327,7 @@ class PyJWS(
 
     // py name: _verify_signature
     // py parameter: signing_input -> signingInput
-    private fun verifySignature(signingInput: ByteArray, header: Map<String, Any?>, signature: ByteArray, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null) {
+    private fun kmVerifySignature(signingInput: ByteArray, header: Map<String, Any?>, signature: ByteArray, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null) {
         var currentAlgorithms: List<String>? = algorithms
         val effectiveOptions: Any? = (options ?: this.options)
         if (currentAlgorithms == null && key is PyJWK) {
@@ -378,24 +378,24 @@ class PyJWS(
 
     // Extensions that PyJWT actually understands and supports
     // py name: _validate_headers
-    private fun validateHeaders(headers: Map<String, Any?>, encoding: Boolean = false) {
+    private fun kmValidateHeaders(headers: Map<String, Any?>, encoding: Boolean = false) {
         if ("kid" in headers) {
-            validateKid(headers.getValue("kid"))
+            kmValidateKid(headers.getValue("kid"))
         }
         if (!(encoding) && "crit" in headers) {
-            validateCrit(headers)
+            kmValidateCrit(headers)
         }
     }
 
     // py name: _validate_kid
-    private fun validateKid(kid: Any?) {
+    private fun kmValidateKid(kid: Any?) {
         if (!(kid is String)) {
             throw InvalidTokenError("Key ID header parameter must be a string")
         }
     }
 
     // py name: _validate_crit
-    private fun validateCrit(headers: Map<String, Any?>) {
+    private fun kmValidateCrit(headers: Map<String, Any?>) {
         val crit: Any? = headers.getValue("crit")
         if (!(crit is List<*>) || crit.size == 0) {
             throw InvalidTokenError("Invalid 'crit' header: must be a non-empty list")
@@ -404,7 +404,7 @@ class PyJWS(
             if (!(ext is String)) {
                 throw InvalidTokenError("Invalid 'crit' header: values must be strings")
             }
-            if (ext !in supportedCrit) {
+            if (ext !in kmSupportedCrit) {
                 throw InvalidTokenError("Unsupported critical extension: $ext")
             }
             if (ext !in headers) {
@@ -415,10 +415,10 @@ class PyJWS(
 
     companion object {
         // py name: _get_default_options
-        fun getDefaultOptions(): SigOptions = mapOf("verify_signature" to true, "enforce_minimum_key_length" to false)
+        fun kmGetDefaultOptions(): SigOptions = mapOf("verify_signature" to true, "enforce_minimum_key_length" to false)
 
         // py name: _decode_base64url_segment
-        fun decodeBase64urlSegment(segment: ByteArray, name: String): ByteArray {
+        fun kmDecodeBase64urlSegment(segment: ByteArray, name: String): ByteArray {
             var padding: Int = 0
             var stripped: ByteArray = segment
             while (("=".encodeToByteArray().let { suffix -> suffix.size <= stripped.size && stripped.copyOfRange(stripped.size - suffix.size, stripped.size).contentEquals(suffix) })) {
@@ -431,7 +431,7 @@ class PyJWS(
             if ((padding != 0) && segment.size % 4 != 0) {
                 throw DecodeError("Invalid $name padding")
             }
-            if (stripped.size % 4 == 1 || stripped.any { character -> character !in BASE64URL_ALPHABET }) {
+            if (stripped.size % 4 == 1 || stripped.any { character -> character !in KM_BASE64URL_ALPHABET }) {
                 throw DecodeError("Invalid $name padding")
             }
             var decoded: ByteArray = ByteArray(0)
@@ -448,12 +448,12 @@ class PyJWS(
     }
 }
 
-internal val jwsGlobalObj: PyJWS = PyJWS()
+internal val kmJwsGlobalObj: PyJWS = PyJWS()
 
-fun registerAlgorithm(algId: String, algObj: Algorithm) = jwsGlobalObj.registerAlgorithm(algId = algId, algObj = algObj)
+fun registerAlgorithm(algId: String, algObj: Algorithm) = kmJwsGlobalObj.registerAlgorithm(algId = algId, algObj = algObj)
 
-fun unregisterAlgorithm(algId: String) = jwsGlobalObj.unregisterAlgorithm(algId = algId)
+fun unregisterAlgorithm(algId: String) = kmJwsGlobalObj.unregisterAlgorithm(algId = algId)
 
-fun getAlgorithmByName(algName: String): Algorithm = jwsGlobalObj.getAlgorithmByName(algName = algName)
+fun getAlgorithmByName(algName: String): Algorithm = kmJwsGlobalObj.getAlgorithmByName(algName = algName)
 
-fun getUnverifiedHeader(jwt: Any): Map<String, Any?> = jwsGlobalObj.getUnverifiedHeader(jwt = jwt)
+fun getUnverifiedHeader(jwt: Any): Map<String, Any?> = kmJwsGlobalObj.getUnverifiedHeader(jwt = jwt)

@@ -57,7 +57,7 @@ fun getDefaultAlgorithms(): Map<String, Algorithm> {
  * The interface for an algorithm used to sign and verify tokens.
  */
 abstract class Algorithm : PyDynamicAttrs {
-    private val cryptoKeyTypes: List<Any>? = null
+    private val kmCryptoKeyTypes: List<Any>? = null
 
     // pyjwt-964: Validate to ensure the key passed in was decoded to the correct cryptography key family
     // lookup self.hash_alg if defined in a way that mypy can understand
@@ -126,7 +126,7 @@ abstract class Algorithm : PyDynamicAttrs {
 
     open override fun pyGetAttrOrNull(name: String): Any? =
         when (name) {
-            "_crypto_key_types" -> cryptoKeyTypes
+            "_crypto_key_types" -> kmCryptoKeyTypes
             else -> null
         }
 }
@@ -188,7 +188,7 @@ class HMACAlgorithm(
         if (keyBytes.size == 0) {
             throw InvalidKeyError("HMAC key must not be empty.")
         }
-        if (((isPemFormat(keyBytes) || isSshKey(keyBytes) || isDerKey(keyBytes)))) {
+        if (((isPemFormat(keyBytes) || isSshKey(keyBytes) || kmIsDerKey(keyBytes)))) {
             throw InvalidKeyError("The specified key is an asymmetric key or x509 certificate and" + " should not be used as an HMAC secret.")
         }
         var jwkObj: Any? = null
@@ -324,7 +324,7 @@ class HMACAlgorithm(
 
         // py name: _is_der_key
         // py parameter: key_bytes -> keyBytes
-        fun isDerKey(keyBytes: ByteArray): Boolean = false
+        fun kmIsDerKey(keyBytes: ByteArray): Boolean = false
 
         // py name: to_jwk
         // py parameter: key_obj -> keyObj
