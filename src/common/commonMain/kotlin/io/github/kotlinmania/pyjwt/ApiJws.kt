@@ -92,9 +92,6 @@ class PyJWS(
         try {
             return kmAlgorithms.getValue(algName)
         } catch (e: NoSuchElementException) {
-            if (!(hasCrypto) && algName in requiresCryptography) {
-                throw NotImplementedError("Algorithm '$algName' could not be found. Do you have cryptography installed?")
-            }
             throw NotImplementedError("Algorithm not supported")
         }
     }
@@ -103,32 +100,32 @@ class PyJWS(
     // py parameter: json_encoder -> jsonEncoder
     // py parameter: is_payload_detached -> isPayloadDetached
     // py parameter: sort_headers -> sortHeaders
-    fun encode(payload: ByteArray, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, isPayloadDetached: Boolean = false, sortHeaders: Boolean = true): String {
+    fun encode(payload: ByteArray, key: Any, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, isPayloadDetached: Boolean = false, sortHeaders: Boolean = true): String {
         var currentKey: Any? = key
         var currentIsPayloadDetached: Boolean = isPayloadDetached
         val segments: MutableList<ByteArray> = mutableListOf()
         // declare a new var to narrow the type for type checkers
-        var algorithmValue: String = ""
+        var algorithmValue: Any? = null
         if (algorithm === KM_ALGORITHM_UNSET) {
             if (currentKey is PyJWK) {
-                algorithmValue = checkNotNull(currentKey.algorithmName)
+                algorithmValue = currentKey.algorithmName
             } else {
                 algorithmValue = "HS256"
             }
         } else if (algorithm == null) {
             if (currentKey is PyJWK) {
-                algorithmValue = checkNotNull(currentKey.algorithmName)
+                algorithmValue = currentKey.algorithmName
             } else {
                 algorithmValue = "none"
             }
         } else {
-            algorithmValue = (algorithm as String)
+            algorithmValue = algorithm
         }
         // Prefer headers values if present to function parameters.
         if (!headers.isNullOrEmpty()) {
             val headersAlg: Any? = headers["alg"]
             if (pyTruth(headersAlg)) {
-                algorithmValue = (headers.getValue("alg") as String)
+                algorithmValue = headers.getValue("alg")
             }
             val headersB64: Any? = headers["b64"]
             if (headersB64 == false) {
@@ -136,7 +133,7 @@ class PyJWS(
             }
         }
         // Header
-        val header: MutableMap<String, Any?> = mutableMapOf("typ" to headerTyp, "alg" to algorithmValue)
+        val header: MutableMap<String, Any?> = mutableMapOf<String, Any?>("typ" to headerTyp, "alg" to algorithmValue)
         if (!headers.isNullOrEmpty()) {
             kmValidateHeaders(headers, encoding = true)
             header.putAll(headers)
@@ -172,7 +169,7 @@ class PyJWS(
         segments.add(msgPayload)
         // Segments
         val signingInput: ByteArray = pyBytesJoin(".".encodeToByteArray(), segments)
-        val algObj: Algorithm = getAlgorithmByName(algorithmValue)
+        val algObj: Algorithm = getAlgorithmByName((algorithmValue as String))
         if (currentKey is PyJWK) {
             currentKey = currentKey.key
         }
@@ -197,17 +194,17 @@ class PyJWS(
 
     // py name: decode_complete
     // py parameter: detached_payload -> detachedPayload
-    fun decodeComplete(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, detachedPayload: ByteArray? = null, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
+    fun decodeComplete(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, detachedPayload: ByteArray? = null, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
         if (kwargs.isNotEmpty()) {
             PyWarnings.warn("passing additional kwargs to decode_complete() is deprecated " + "and will be removed in pyjwt version 3. " + "Unsupported kwargs: ${kwargs.keys.toList()}", ::RemovedInPyjwt3Warning, stacklevel = 2)
         }
-        var mergedOptions: SigOptions = emptyMap()
+        var mergedOptions: Any
         if (options == null) {
             mergedOptions = this.options
         } else {
             mergedOptions = LinkedHashMap<String, Any?>().also { acc -> acc.putAll(this.options) }.also { acc -> acc.putAll(options) }
         }
-        val verifySignature: Any? = mergedOptions.getValue("verify_signature")
+        val verifySignature: Any? = mergedOptions.let<Any?, Map<*, *>> { pyMap -> pyMap as Map<*, *> }["verify_signature"]
         if (pyTruth(verifySignature) && !(!algorithms.isNullOrEmpty()) && !(key is PyJWK)) {
             throw DecodeError("It is required that you pass in a value for the \"algorithms\" argument when calling decode().")
         }
@@ -220,14 +217,14 @@ class PyJWS(
         val header: Any? = unpackPayload[2]
         val signature: Any? = unpackPayload[3]
         kmValidateHeaders(pyAsStringMap(header, "headers"))
-        if (detachedPayload != null && (((header as Map<*, *>)["b64"] as? Boolean) ?: true) != false) {
+        if (detachedPayload != null && ((header.let<Any?, Map<*, *>> { pyMap -> pyMap as Map<*, *> }["b64"] as? Boolean) ?: true) != false) {
             throw DecodeError("It is only valid to pass \"detached_payload\" when the protected header has \"b64\" set to false.")
         }
-        if ((((header as Map<*, *>)["b64"] as? Boolean) ?: true) == false) {
+        if (((header.let<Any?, Map<*, *>> { pyMap -> pyMap as Map<*, *> }["b64"] as? Boolean) ?: true) == false) {
             // RFC 7797 §3: when "b64" is present in the protected header,
             // it MUST also appear in "crit". A token that sets b64=false
             // without declaring it critical is malformed.
-            val crit: Any? = (header["crit"] ?: emptyList<Any?>())
+            val crit: Any? = (header.let<Any?, Map<*, *>> { pyMap -> pyMap as Map<*, *> }["crit"] ?: emptyList<Any?>())
             if (!(crit is List<*>) || "b64" !in crit) {
                 throw InvalidTokenError("The 'b64' header parameter requires 'b64' to be listed in 'crit'.")
             }
@@ -238,13 +235,13 @@ class PyJWS(
             signingInput = pyBytesJoin(".".encodeToByteArray(), listOf(pyBytesRSplit(signingInput as ByteArray, ".".encodeToByteArray(), maxsplit = 1)[0], payload))
         }
         if (pyTruth(verifySignature)) {
-            kmVerifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = mergedOptions)
+            kmVerifySignature((signingInput as ByteArray), pyAsStringMap(header, "header"), (signature as ByteArray), key, algorithms, options = (mergedOptions as Map<String, Any?>?))
         }
         return mapOf<String, Any?>("payload" to payload, "header" to header, "signature" to signature)
     }
 
     // py parameter: detached_payload -> detachedPayload
-    fun decode(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, detachedPayload: ByteArray? = null, kwargs: Map<String, Any?> = emptyMap()): Any? {
+    fun decode(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, detachedPayload: ByteArray? = null, kwargs: Map<String, Any?> = emptyMap()): Any? {
         if (kwargs.isNotEmpty()) {
             PyWarnings.warn("passing additional kwargs to decode() is deprecated " + "and will be removed in pyjwt version 3. " + "Unsupported kwargs: ${kwargs.keys.toList()}", ::RemovedInPyjwt3Warning, stacklevel = 2)
         }
@@ -327,7 +324,7 @@ class PyJWS(
 
     // py name: _verify_signature
     // py parameter: signing_input -> signingInput
-    private fun kmVerifySignature(signingInput: ByteArray, header: Map<String, Any?>, signature: ByteArray, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null) {
+    private fun kmVerifySignature(signingInput: ByteArray, header: Map<String, Any?>, signature: ByteArray, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null) {
         var currentAlgorithms: List<String>? = algorithms
         val effectiveOptions: Any? = (options ?: this.options)
         if (currentAlgorithms == null && key is PyJWK) {
@@ -342,7 +339,7 @@ class PyJWS(
         if (!(pyTruth(alg)) || (currentAlgorithms != null && alg !in (currentAlgorithms as Collection<*>))) {
             throw InvalidAlgorithmError("The specified alg value is not allowed")
         }
-        var algObj: Algorithm
+        var algObj: Any? = null
         var preparedKey: Any? = null
         if (key is PyJWK) {
             // The PyJWK has a fixed algorithm bound at construction time.
@@ -365,7 +362,7 @@ class PyJWS(
         }
         val keyLengthMsg: String? = algObj.checkKeyLength(preparedKey)
         if (!keyLengthMsg.isNullOrEmpty()) {
-            if ((((effectiveOptions as Map<*, *>)["enforce_minimum_key_length"] as? Boolean) ?: false)) {
+            if (((effectiveOptions.let<Any?, Map<*, *>> { pyMap -> pyMap as Map<*, *> }["enforce_minimum_key_length"] as? Boolean) ?: false)) {
                 throw InvalidKeyError(keyLengthMsg)
             } else {
                 PyWarnings.warn(keyLengthMsg, ::InsecureKeyLengthWarning, stacklevel = 4)

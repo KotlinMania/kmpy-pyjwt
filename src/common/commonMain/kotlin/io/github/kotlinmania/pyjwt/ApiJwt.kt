@@ -18,9 +18,9 @@ import io.github.kotlinmania.kmpy.lang.pyToInt
 import io.github.kotlinmania.kmpy.lang.pyTruth
 // Python 3.9 and lower
 
-typealias AllowedPrivateKeyTypes = Any?
+typealias AllowedPrivateKeyTypes = Any
 
-typealias AllowedPublicKeyTypes = Any?
+typealias AllowedPublicKeyTypes = Any
 
 class PyJWT(
     options: Map<String, Any?>? = null,
@@ -85,7 +85,7 @@ class PyJWT(
      *
      * :raises TypeError: if ``payload`` is not a ``dict``
      */
-    fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String {
+    fun encode(payload: Map<String, Any?>, key: Any, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String {
         var currentPayload: Map<String, Any?> = payload
         // Check that we get a dict
         // Payload
@@ -157,7 +157,7 @@ class PyJWT(
      * @return Decoded JWT with the JOSE Header on the key ``header``, the JWS
      *  Payload on the key ``payload``, and the JWS Signature on the key ``signature``.
      */
-    fun decodeComplete(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
+    fun decodeComplete(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
         if (kwargs.isNotEmpty()) {
             PyWarnings.warn("passing additional kwargs to decode_complete() is deprecated " + "and will be removed in pyjwt version 3. " + "Unsupported kwargs: ${kwargs.keys.toList()}", ::RemovedInPyjwt3Warning, stacklevel = 2)
         }
@@ -247,7 +247,7 @@ class PyJWT(
      * :rtype: dict[str, typing.Any]
      * @return the JWT claims
      */
-    fun decode(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
+    fun decode(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> {
         if (kwargs.isNotEmpty()) {
             PyWarnings.warn("passing additional kwargs to decode() is deprecated " + "and will be removed in pyjwt version 3. " + "Unsupported kwargs: ${kwargs.keys.toList()}", ::RemovedInPyjwt3Warning, stacklevel = 2)
         }
@@ -441,7 +441,17 @@ class PyJWT(
             }
         } else {
             try {
-                if (iss !in (issuer as Iterable<*>)) {
+                if (
+                    !issuer.let<Any?, Boolean> { pyContainer ->
+                        when (pyContainer) {
+                            is Map<*, *> -> pyContainer.containsKey(iss)
+                            is Iterable<*> -> pyContainer.contains(iss)
+                            is String -> pyContainer.contains(iss)
+                            is ByteArray -> throw IllegalArgumentException("Expected Int or Byte left operand for 'in' on ByteArray")
+                            else -> throw IllegalArgumentException("Expected container for 'in' operator")
+                        }
+                    }
+                ) {
                     throw InvalidIssuerError("Invalid issuer")
                 }
             } catch (_: IllegalArgumentException) {
@@ -460,8 +470,8 @@ private val kmJwtGlobalObj: PyJWT = PyJWT()
 
 private val initKmJwtGlobalObjJws: Unit = run { kmJwtGlobalObj.kmJws = kmJwsGlobalObj }
 
-fun encode(payload: Map<String, Any?>, key: Any?, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String = kmJwtGlobalObj.encode(payload = payload, key = key, algorithm = algorithm, headers = headers, jsonEncoder = jsonEncoder, sortHeaders = sortHeaders)
+fun encode(payload: Map<String, Any?>, key: Any, algorithm: Any? = KM_ALGORITHM_UNSET, headers: Map<String, Any?>? = null, jsonEncoder: Any? = null, sortHeaders: Boolean = true): String = kmJwtGlobalObj.encode(payload = payload, key = key, algorithm = algorithm, headers = headers, jsonEncoder = jsonEncoder, sortHeaders = sortHeaders)
 
-fun decodeComplete(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decodeComplete(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, issuer = issuer, subject = subject, leeway = leeway, kwargs = kwargs)
+fun decodeComplete(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, issuer: Any? = null, subject: String? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decodeComplete(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, issuer = issuer, subject = subject, leeway = leeway, kwargs = kwargs)
 
-fun decode(jwt: Any, key: Any? = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decode(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, subject = subject, issuer = issuer, leeway = leeway, kwargs = kwargs)
+fun decode(jwt: Any, key: Any = "", algorithms: List<String>? = null, options: Map<String, Any?>? = null, verify: Boolean? = null, detachedPayload: ByteArray? = null, audience: Any? = null, subject: String? = null, issuer: Any? = null, leeway: Any = 0, kwargs: Map<String, Any?> = emptyMap()): Map<String, Any?> = kmJwtGlobalObj.decode(jwt = jwt, key = key, algorithms = algorithms, options = options, verify = verify, detachedPayload = detachedPayload, audience = audience, subject = subject, issuer = issuer, leeway = leeway, kwargs = kwargs)

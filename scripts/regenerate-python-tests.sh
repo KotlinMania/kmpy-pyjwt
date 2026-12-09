@@ -30,6 +30,37 @@ done < "$scratch/layout"
 "$cli" translate-tests \
     --package-prefix io.github.kotlinmania.pyjwt \
     --source-root "$source_root" \
+    --external-root "cryptography:io.github.kotlinmania.cryptography=$root/../kmpy-cryptography/tmp/cryptography-50.0.2/src/cryptography=$root/../kmpy-cryptography/src/common/commonMain/kotlin" \
+    --bigint-symbol cryptography.hazmat.bindings._rust.asn1.decode_dss_signature \
+    --bigint-symbol cryptography.hazmat.bindings._rust.asn1.encode_dss_signature \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.utils.decode_dss_signature \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.utils.encode_dss_signature \
+    --bigint-symbol decode_dss_signature \
+    --bigint-symbol encode_dss_signature \
+    --bigint-symbol jwt.utils.bytes_to_number \
+    --bigint-symbol jwt.utils.from_base64url_uint \
+    --bigint-symbol jwt.utils.number_to_bytes.num \
+    --bigint-symbol jwt.utils.to_base64url_uint.val \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.rsa.rsa_recover_prime_factors \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.rsa.rsa_crt_dmp1 \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.rsa.rsa_crt_dmq1 \
+    --bigint-symbol cryptography.hazmat.primitives.asymmetric.rsa.rsa_crt_iqmp \
+    --bigint-symbol rsa_recover_prime_factors \
+    --bigint-symbol rsa_crt_dmp1 \
+    --bigint-symbol rsa_crt_dmq1 \
+    --bigint-symbol rsa_crt_iqmp \
+    --bigint-symbol EllipticCurve.group_order \
+    --bigint-symbol RSAPublicNumbers.e \
+    --bigint-symbol RSAPublicNumbers.n \
+    --bigint-symbol RSAPrivateNumbers.p \
+    --bigint-symbol RSAPrivateNumbers.q \
+    --bigint-symbol RSAPrivateNumbers.d \
+    --bigint-symbol RSAPrivateNumbers.dmp1 \
+    --bigint-symbol RSAPrivateNumbers.dmq1 \
+    --bigint-symbol RSAPrivateNumbers.iqmp \
+    --bigint-symbol EllipticCurvePublicNumbers.x \
+    --bigint-symbol EllipticCurvePublicNumbers.y \
+    --bigint-symbol EllipticCurvePrivateNumbers.private_value \
     --test-root "$test_root" \
     --output-root "$scratch" \
     --provenance-prefix "$provenance_prefix" \

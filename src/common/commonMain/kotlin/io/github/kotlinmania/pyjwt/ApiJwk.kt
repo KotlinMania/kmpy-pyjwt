@@ -65,9 +65,6 @@ class PyJWK(
                 throw InvalidKeyError("Unsupported kty: $kty")
             }
         }
-        if (!(hasCrypto) && currentAlgorithm in requiresCryptography) {
-            throw MissingCryptographyError("$currentAlgorithm requires 'cryptography' to be installed.")
-        }
         algorithmName = currentAlgorithm
         try {
             Algorithm = getDefaultAlgorithms().getValue(checkNotNull(currentAlgorithm))
